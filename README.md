@@ -82,16 +82,3 @@ The paper used 5,000 scattering and 2,000 reflective templates. A smaller pool c
 ```bash
 python generate.py --input day.jpg --scene residential --output night.png --flare-root data/Flare7K --seed 42
 ```
-
-## Citation
-
-```bibtex
-@misc{lin2026pgd2n,
-  author       = {Tz-Han Lin and Yi-Chung Chen},
-  title        = {{PG-D2N}: Darkening and Light-Source Decomposition for Low-Resource Day-to-Night Synthesis},
-  year         = {2026},
-  howpublished = {3rd Workshop on Computer Vision for Developing Countries (CV4DC) at ACCV 2026},
-  note         = {Non-Proceedings Track, Oral Session 2, Poster 51},
-  url          = {https://cv4dc.github.io/2026/accepted-papers/}
-}
-```
