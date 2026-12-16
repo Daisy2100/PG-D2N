@@ -1,0 +1,9 @@
+torch==2.11.0
+torchvision==0.26.0
+kornia==0.8.2
+kornia_rs==0.1.14
+numpy==2.2.6
+scipy==1.15.3
+Pillow==12.2.0
+opencv-python-headless==5.0.0.93
+tqdm==4.70.1
