@@ -1,6 +1,11 @@
 """Scene presets, training targets and renderer parameters."""
 
 PRESETS = {
+    "shared": {
+        "scene_mode": 1, "g": 2,
+        "dark": "weights/shared/dark.pth",
+        "halo": "weights/shared/halo.pth",
+    },
     "city": {
         "scene_mode": 2, "g": 3,
         "dark": "weights/city/dark.pth",
@@ -25,7 +30,32 @@ SCENE_MODE_DICT = {
     4: "Residential"
 }
 
-# The ALL entry is retained for the original loss defaults.
+# Frozen 2026-10-21 shared generator (v2). Only g=2 was defined.
+SHARED_RENDER = {
+    "dark": {
+        "kappa": 2.433333333333333,
+        "g_max": 2.1,
+        "e_target": 0.4066666666666667,
+        "gamma_ceil": 3.5,
+        "g_clamp_max": 3.0,
+        "g_phy_scale": 1.6666666666666667,
+        "gamma_divisor": 6.0,
+        "s_suppress_scale": 0.6,
+        "s_boost_scale": 0.3,
+        "k_env_ranges": [None, [0.54, 0.6233333333333333], None, None],
+    },
+    "halo": {
+        "energy_scale_coef": 0.02,
+        "energy_threshold": 0.45,
+        "flare_count_max": 3,
+        "burst_threshold": 0.6833333333333332,
+        "glow_radius_scale": 53.333333333333336,
+        "flare_intensity_scale": 0.3,
+        "light_compensation_ratio": 0.6333333333333333,
+    },
+}
+
+# ALL supplies the original training losses. Shared inference uses SHARED_RENDER.
 # dark: training targets (theta) and rendering. halo: loss weights (w_) and rendering.
 SCENE_CONFIGS = {
     "ALL": {

@@ -1,4 +1,4 @@
-"""Render a daytime image or folder using one of the three PG-D2N experts."""
+"""Render a daytime image or folder with the shared PG-D2N model or a scene expert."""
 
 import argparse
 import random
@@ -13,7 +13,7 @@ from torchvision.utils import save_image
 
 from inference.PGD2NDegradationInference import PGD2NDegradationInference
 from inference.PGD2NHaloInference import PGD2NHaloInference
-from pg_d2n.config import PRESETS, SCENE_CONFIGS, SCENE_MODE_DICT
+from pg_d2n.config import PRESETS, SCENE_CONFIGS, SCENE_MODE_DICT, SHARED_RENDER
 
 ROOT = Path(__file__).resolve().parent
 IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".bmp"}
@@ -26,6 +26,13 @@ def load_expert(scene, device, flare_root):
                                    scene_mode=mode, save_mask=False, save_heatmap=False)
     halo = PGD2NHaloInference(ROOT / preset["halo"], device=device, flare7k_root=flare_root,
                               save_mask=False, save_heatmap=False)
+    config = SCENE_CONFIGS[SCENE_MODE_DICT[mode]]
+    if scene == "shared":
+        # The October 21 run used its own renderer with the ALL training losses.
+        config = SHARED_RENDER
+        deg.render_cfg = config["dark"]
+        for key in ("kappa", "g_max", "e_target"):
+            setattr(deg, key, deg.render_cfg[key])
     deg.load_model()
     halo.load_model()
     loader = halo.flare_loader
@@ -33,10 +40,12 @@ def load_expert(scene, device, flare_root):
         raise FileNotFoundError(f"Missing Flare7K scattering or reflective templates under {flare_root}")
     loader.scatter_paths.sort()
     loader.reflect_paths.sort()
-    return deg, halo, SCENE_CONFIGS[SCENE_MODE_DICT[mode]]["halo"]
+    return deg, halo, config["halo"]
 
 
 def render(image, deg, halo, g, scene_config):
+    if deg.scene_mode == PRESETS["shared"]["scene_mode"] and g != PRESETS["shared"]["g"]:
+        raise ValueError("The shared model requires g=2.")
     degraded = deg.inference(image, g=g)
     result = halo.inference({
         "I_day": image, "I_dark": degraded["enhanced"],
@@ -57,7 +66,13 @@ def process_single_image(source, target, expert, g, device):
     deg, halo, scene_config = expert
     result = render(image, deg, halo, g, scene_config)
     target.parent.mkdir(parents=True, exist_ok=True)
-    save_image(result[:, :, :h, :w], target)
+    result = result[:, :, :h, :w]
+    if deg.scene_mode == PRESETS["shared"]["scene_mode"]:
+        # Preserve the shared run's round-to-even conversion to 8-bit RGB.
+        rgb = result[0].detach().cpu().clamp(0, 1).permute(1, 2, 0).numpy()
+        Image.fromarray((rgb * 255).round().astype(np.uint8)).save(target)
+    else:
+        save_image(result, target)
     print(f"{source} -> {target}")
 
 
@@ -65,14 +80,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True, help="Image file or folder")
     parser.add_argument("--output", type=Path, required=True, help="Output file or folder")
-    parser.add_argument("--scene", required=True, choices=PRESETS)
+    parser.add_argument("--scene", default="shared", choices=PRESETS,
+                        help="Use the shared model (default) or a scene expert")
     parser.add_argument("--device", choices=("cpu", "cuda"),
                         default="cuda" if torch.cuda.is_available() else "cpu")
-    parser.add_argument("--g", type=int, choices=range(1, 5), help="Override the scene level")
+    parser.add_argument("--g", type=int, choices=range(1, 5), help="Override a scene expert level (shared only supports 2)")
     parser.add_argument("--seed", type=int, help="Random seed for the first image")
     parser.add_argument("--flare-root", type=Path, default=ROOT / "assets" / "Flare7K",
                         help="Root of the full Flare7K template pool")
     args = parser.parse_args()
+    if args.scene == "shared" and args.g not in (None, PRESETS["shared"]["g"]):
+        parser.error("The shared model uses g=2. Choose city, highway or residential for other levels.")
     if args.device == "cuda" and not torch.cuda.is_available():
         parser.error("CUDA is unavailable. Use --device cpu or omit --device.")
     if args.input.is_file():

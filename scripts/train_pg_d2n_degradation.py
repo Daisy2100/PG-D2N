@@ -1,7 +1,9 @@
 import sys
+import random
 import argparse
 from pathlib import Path
 from datetime import datetime
+import numpy as np
 import torch
 import torch.optim as optim
 from torch.utils.data import DataLoader
@@ -167,11 +169,18 @@ if __name__ == "__main__":
     parser.add_argument('--patience', type=int, default=5, help="Early Stopping 的容忍 Epoch 數 (預設 5)")
     parser.add_argument('--batch_size', type=int, default=8, help="Batch Size (若顯存不足請設為 1 或 2)")
     parser.add_argument('--alpha_bright', type=float, default=0.8, help="提取真實干擾光 (車燈等) 的高光亮度閾值")
-    parser.add_argument('--scene_mode', type=int, required=True, choices=[2, 3, 4], help="場景特化模式 (2: City Street, 3: Highway, 4: Residential)")
+    parser.add_argument('--scene_mode', type=int, required=True, choices=[1, 2, 3, 4],
+                        help="1: Shared, 2: City Street, 3: Highway, 4: Residential")
     parser.add_argument('--no_semantic_mask', action='store_true', help="Disable semantic masks for ablation (default: enabled)")
 
     parser.add_argument("--workers", type=int, default=4, help="DataLoader workers (0 for a single process)")
     args = parser.parse_args()
+    if args.scene_mode == 1:
+        # Original shared training seed, reset for each branch.
+        random.seed(0)
+        np.random.seed(0)
+        torch.manual_seed(0)
+        torch.cuda.manual_seed_all(0)
     # 將 no_semantic_mask 轉成更直覺的 use_semantic_mask 傳入 dataset
     args.use_semantic_mask = not args.no_semantic_mask
     train_pg_d2n(args)

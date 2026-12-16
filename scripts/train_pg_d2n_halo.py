@@ -1,7 +1,9 @@
 import sys
+import random
 import argparse
 from pathlib import Path
 from datetime import datetime
+import numpy as np
 import torch
 import torch.optim as optim
 from torch.utils.data import DataLoader
@@ -134,9 +136,16 @@ if __name__ == "__main__":
     parser.add_argument('--patience',    type=int,   default=5)
     parser.add_argument('--batch_size',  type=int,   default=8)
     parser.add_argument('--lr',          type=float, default=1e-4)
-    parser.add_argument('--scene_mode',  type=int,   required=True, choices=[2, 3, 4])
+    parser.add_argument('--scene_mode', type=int, required=True, choices=[1, 2, 3, 4],
+                        help="1: Shared, 2: City Street, 3: Highway, 4: Residential")
     parser.add_argument('--no_semantic_mask', action='store_true', help="Disable semantic masks for ablation (default: enabled)")
     parser.add_argument("--workers", type=int, default=4, help="DataLoader workers (0 for a single process)")
     args = parser.parse_args()
+    if args.scene_mode == 1:
+        # Original shared training seed, reset for each branch.
+        random.seed(0)
+        np.random.seed(0)
+        torch.manual_seed(0)
+        torch.cuda.manual_seed_all(0)
     args.use_semantic_mask = not args.no_semantic_mask
     train_pg_d2n_halo(args)
